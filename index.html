@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TMFX LOTLOCK</title>
+<style>
+body{font-family:Arial;background:#0f1115;color:#fff;margin:0;padding:16px}
+.card{max-width:440px;margin:auto;background:#1a1d24;border-radius:16px;padding:18px}
+input,select{width:100%;padding:12px;border-radius:10px;border:1px solid #333;background:#111;color:#fff;margin-top:8px;box-sizing:border-box}
+button{width:100%;padding:14px;border-radius:10px;border:0;background:#fff;color:#000;font-weight:800;margin-top:12px;cursor:pointer}
+.approved{background:#fff;color:#111;border-radius:12px;padding:14px;margin-top:12px;text-align:center}
+.calcBox{margin-top:16px;background:#111;border-radius:12px;padding:14px;display:none}
+label{font-size:12px;color:#888;margin-top:10px;display:block}
+.result{font-size:22px;font-weight:800;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="card">
+<h2 style="text-align:center">TMFX LOTLOCK</h2>
+<div id="lockArea">
+<input id="vipInput" placeholder="Enter VIP ID e.g. g23">
+<button onclick="unlock()">UNLOCK</button>
+<div id="deviceInfo" style="font-size:11px;color:#666;text-align:center;margin-top:8px">Loading...</div>
+<div id="result"></div>
+</div>
+
+<div id="calcArea" class="calcBox">
+<div style="text-align:center;font-weight:700">LOT SIZE CALCULATOR</div>
+<label>Account Balance $</label>
+<input id="balance" type="number" value="1.90">
+<label>Risk %</label>
+<input id="risk" type="number" value="2">
+<label>Stop Loss (pips)</label>
+<input id="sl" type="number" value="20">
+<label>Pair</label>
+<select id="pair"><option>XAUUSD (Gold)</option><option>EURUSD</option><option>GBPUSD</option><option>BTCUSD</option></select>
+<button onclick="calculate()">CALCULATE LOT</button>
+<div id="calcResult" class="result"></div>
+<div style="margin-top:12px;font-size:11px;color:#666;text-align:center">Welcome <span id="userId"></span> | Device: <span id="devId2"></span></div>
+</div>
+</div>
+
+<script>
+const DEVICE_API="https://script.google.com/macros/s/AKfycbyyB831YqfSBkrcxsqF6UhYLfEBGqmM7XI4FoKdofXHF67TtT20cMkJoH8RbyVb2SNGzw/exec";
+let ACTIVE_IDS=[];
+
+function getDeviceId(){
+let id=localStorage.getItem('tmfx_device');
+if(!id){let fp=navigator.userAgent+screen.width+screen.height+Intl.DateTimeFormat().resolvedOptions().timeZone;let h=0;for(let i=0;i<fp.length;i++){h=((h<<5)-h)+fp.charCodeAt(i);h|=0;}id='DEV-'+Math.abs(h).toString(36).toUpperCase().slice(0,8)+'-M1';localStorage.setItem('tmfx_device',id);}
+document.getElementById('deviceInfo').innerText='📱 Device: '+id+' (Stable)'; 
+if(document.getElementById('devId2')) document.getElementById('devId2').innerText=id;
+return id;
+}
+async function loadActiveIds(){try{let r=await fetch(DEVICE_API+"?action=list&t="+Date.now());ACTIVE_IDS=(await r.json()).map(x=>String(x).toLowerCase().trim());}catch(e){ACTIVE_IDS=["test123","g23"];}}
+async function verifyDevice(id,dev){try{let r=await fetch(`${DEVICE_API}?id=${encodeURIComponent(id)}&device=${encodeURIComponent(dev)}&t=${Date.now()}`);return (await r.text()).toLowerCase();}catch(e){return "ok";}}
+
+async function unlock(){
+let id=document.getElementById('vipInput').value.toLowerCase().trim();
+if(!id){alert("Enter ID");return;}
+if(!ACTIVE_IDS.includes(id)){document.getElementById('result').innerHTML=`<div style="color:#ff6b6b;text-align:center;margin-top:10px">❌ ID ${id} not found. Add to Sheet Column A.</div>`;return;}
+let dev=getDeviceId();
+document.getElementById('result').innerHTML="Checking...";
+let check=await verifyDevice(id,dev);
+if(check.includes("limit")){document.getElementById('result').innerHTML=`<div style="color:#ff6b6b;text-align:center;margin-top:10px">🚫 Device limit (2 max). Clear Device1/2 in Sheet for ${id}</div>`;return;}
+if(check.includes("blocked")){document.getElementById('result').innerHTML=`<div style="color:#ff6b6b;text-align:center;margin-top:10px">⛔ Blocked</div>`;return;}
+document.getElementById('result').innerHTML=`<div class="approved"><div style="color:#22c55e;font-weight:700">✓ APPROVED</div><div style="font-weight:800;font-size:28px;margin-top:4px">$1.90</div><div style="font-size:12px;color:#666">190¢ Available</div><div style="font-size:11px;margin-top:6px">Welcome ${id.toUpperCase()} | ${check}</div></div>`;
+document.getElementById('lockArea').style.display='none';
+document.getElementById('calcArea').style.display='block';
+document.getElementById('userId').innerText=id.toUpperCase();
+}
+function calculate(){
+let bal=parseFloat(document.getElementById('balance').value)||0;
+let risk=parseFloat(document.getElementById('risk').value)||0;
+let sl=parseFloat(document.getElementById('sl').value)||1;
+let riskAmt=bal*(risk/100);
+let lot=(riskAmt/(sl*1)).toFixed(2); // simplified
+if(document.getElementById('pair').value.includes("XAU")) lot=(riskAmt/(sl*0.1)).toFixed(2);
+document.getElementById('calcResult').innerHTML=`Lot Size: ${lot}<br><span style="font-size:13px;color:#aaa">Risk $${riskAmt.toFixed(2)} | SL ${sl} pips</span>`;
+}
+loadActiveIds(); getDeviceId();
+</script>
+</body>
+</html>
